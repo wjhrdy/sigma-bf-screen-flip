@@ -38,7 +38,10 @@ import time
 import usb.core
 import usb.util
 
-import build_live_payload as blp
+try:
+    import build_live_payload as blp
+except ImportError:
+    blp = None
 
 VID = 0x1003
 PID = 0xC462
