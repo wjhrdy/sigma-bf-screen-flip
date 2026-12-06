@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# SIGMA BF (v1.04) hardware Screen Flip launcher
+#
+# Usage:
+#   ./bf-screen-flip              # Install into connected BF RAM (default)
+#   ./bf-screen-flip install      # Same as above (--force to reinstall, --rebuild to recompile)
+#   ./bf-screen-flip status       # Show live Screen Flip status (auto-detects install)
+#   ./bf-screen-flip uninstall    # Revert to stock firmware in RAM (no reboot needed)
+#   ./bf-screen-flip build        # Recompile AArch64 resident + loader binaries
+#   ./bf-screen-flip test         # Run offline Unicorn verification suite
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+find_python() {
+    local candidates=(
+        "${BF_PYTHON:-}"
+        "$SCRIPT_DIR/.venv/bin/python"
+        "/Users/willy/Downloads/SIGMAfp_devkit_20260926/.venv-focus-lift/bin/python"
+        "/opt/homebrew/bin/python3"
+        "$(command -v python3 2>/dev/null || true)"
+    )
+    local py
+    for py in "${candidates[@]}"; do
+        if [[ -n "$py" && -x "$py" ]]; then
+            if "$py" -c "import usb.core" >/dev/null 2>&1; then
+                echo "$py"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+if ! PY="$(find_python)"; then
+    echo "Error: Could not find a Python 3 interpreter with 'pyusb' installed." >&2
+    echo "Install it in a local venv with:" >&2
+    echo "  python3 -m venv \"$SCRIPT_DIR/.venv\" && \"$SCRIPT_DIR/.venv/bin/pip\" install pyusb" >&2
+    exit 1
+fi
+
+if [[ "${1:-}" == "test" ]]; then
+    shift
+    exec "$PY" "$SCRIPT_DIR/tests/test_bf_menu_mod.py" "$@"
+fi
+
+exec "$PY" "$SCRIPT_DIR/tools/bf_menu_installer.py" "$@"
